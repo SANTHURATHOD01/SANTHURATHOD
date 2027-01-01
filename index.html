@@ -143,8 +143,6 @@ button:disabled {
 
 const APP_ID = "257683b5f652430ab1d7e9f542f8de09";
 
-const TOKEN = "007eJxTYDD4aHfqtZu0icefyoWCEyVvCv7bwX2Bk3nxouCn8f9mqMxQYDAyNTezME4yTTMzNTIxNkhMMkwxT7VMMzUxSrNISTWw1K0yz24IZGSQ9GJnZmJgBEMQn4OhJLW4pCg/P5eBgQkuyshgCAAPzSAS";
-
 
 // ==========================================
 // AGORA CLIENT
@@ -158,6 +156,7 @@ const client = AgoraRTC.createClient({
 let localAudioTrack = null;
 let joined = false;
 let currentChannel = null;
+let currentUid = null;
 
 
 // ==========================================
@@ -183,7 +182,6 @@ function getChannelName(link) {
     return null;
   }
 
-  // Same ShareChat link = same Agora channel
   let encoded = btoa(link)
     .replace(/\+/g, "")
     .replace(/\//g, "")
@@ -194,129 +192,222 @@ function getChannelName(link) {
 
 
 // ==========================================
-// JOIN
+// CREATE UNIQUE UID
 // ==========================================
 
-joinButton.addEventListener("click", async () => {
+function createUid() {
 
-  try {
+  if (
+    window.crypto &&
+    window.crypto.getRandomValues
+  ) {
 
-    if (APP_ID === "YOUR_AGORA_APP_ID") {
-      statusText.textContent =
-        "ಮೊದಲು Agora App ID ಹಾಕಬೇಕು.";
-      return;
-    }
+    const array = new Uint32Array(1);
 
-    if (TOKEN === "YOUR_AGORA_TOKEN") {
-      statusText.textContent =
-        "ಮೊದಲು Agora Token ಹಾಕಬೇಕು.";
-      return;
-    }
+    window.crypto.getRandomValues(array);
 
-    const link = roomLink.value.trim();
-
-    if (!link) {
-      statusText.textContent =
-        "ShareChat chatroom link paste ಮಾಡಿ.";
-      return;
-    }
-
-    currentChannel = getChannelName(link);
-
-    statusText.textContent =
-      "Connecting...";
-
-    joinButton.disabled = true;
-
-    await client.join(
-      APP_ID,
-      currentChannel,
-      TOKEN,
-      null
+    return (
+      (array[0] % 900000000) + 100000000
     );
-
-    joined = true;
-
-    statusText.textContent =
-      "Room connected. Mic ON ಮಾಡಿ.";
-
-    micButton.disabled = false;
-    leaveButton.style.display = "block";
-
-  } catch (error) {
-
-    console.error(error);
-
-    statusText.textContent =
-      "Connection failed: " + error.message;
-
-    joinButton.disabled = false;
   }
 
-});
+  return (
+    Math.floor(
+      Math.random() * 900000000
+    ) + 100000000
+  );
+}
+
+
+// ==========================================
+// GET TOKEN FROM SERVER
+// ==========================================
+
+async function getAgoraToken(
+  channelName,
+  uid
+) {
+
+  const response = await fetch(
+    "/api/agora-token",
+    {
+      method: "POST",
+
+      headers: {
+        "Content-Type":
+          "application/json"
+      },
+
+      body: JSON.stringify({
+        channelName: channelName,
+        uid: uid
+      })
+    }
+  );
+
+  const data =
+    await response.json();
+
+  if (!response.ok) {
+
+    throw new Error(
+      data.error ||
+      "Token generation failed"
+    );
+  }
+
+  return data.token;
+}
+
+
+// ==========================================
+// JOIN / CONNECT
+// ==========================================
+
+joinButton.addEventListener(
+  "click",
+  async () => {
+
+    try {
+
+      const link =
+        roomLink.value.trim();
+
+      if (!link) {
+
+        statusText.textContent =
+          "ShareChat chatroom link paste ಮಾಡಿ.";
+
+        return;
+      }
+
+      currentChannel =
+        getChannelName(link);
+
+      currentUid =
+        createUid();
+
+      statusText.textContent =
+        "Token ಪಡೆಯುತ್ತಿದೆ...";
+
+      joinButton.disabled = true;
+
+      const token =
+        await getAgoraToken(
+          currentChannel,
+          currentUid
+        );
+
+      statusText.textContent =
+        "Connecting...";
+
+      await client.join(
+        APP_ID,
+        currentChannel,
+        token,
+        currentUid
+      );
+
+      joined = true;
+
+      statusText.textContent =
+        "Room connected. Mic ON ಮಾಡಿ.";
+
+      micButton.disabled = false;
+
+      leaveButton.style.display =
+        "block";
+
+    } catch (error) {
+
+      console.error(
+        "Join error:",
+        error
+      );
+
+      statusText.textContent =
+        "Connection failed: " +
+        error.message;
+
+      joinButton.disabled =
+        false;
+    }
+  }
+);
 
 
 // ==========================================
 // MICROPHONE
 // ==========================================
 
-micButton.addEventListener("click", async () => {
+micButton.addEventListener(
+  "click",
+  async () => {
 
-  try {
+    try {
 
-    if (!joined) {
-      return;
-    }
+      if (!joined) {
+        return;
+      }
 
-    if (!localAudioTrack) {
+      if (!localAudioTrack) {
 
-      statusText.textContent =
-        "Microphone permission ಕೇಳುತ್ತಿದೆ...";
+        statusText.textContent =
+          "Microphone permission ಕೇಳುತ್ತಿದೆ...";
 
-      localAudioTrack =
-        await AgoraRTC.createMicrophoneAudioTrack();
+        localAudioTrack =
+          await AgoraRTC
+            .createMicrophoneAudioTrack();
 
-      await client.publish([
-        localAudioTrack
-      ]);
+        await client.publish([
+          localAudioTrack
+        ]);
 
-      micButton.textContent = "🔴";
-
-      statusText.textContent =
-        "Microphone ON";
-
-    } else {
-
-      const enabled =
-        localAudioTrack.enabled;
-
-      localAudioTrack.setEnabled(!enabled);
-
-      if (!enabled) {
-
-        micButton.textContent = "🔴";
+        micButton.textContent =
+          "🔴";
 
         statusText.textContent =
           "Microphone ON";
 
       } else {
 
-        micButton.textContent = "🎙️";
+        const enabled =
+          localAudioTrack.enabled;
 
-        statusText.textContent =
-          "Microphone OFF";
+        localAudioTrack
+          .setEnabled(!enabled);
+
+        if (!enabled) {
+
+          micButton.textContent =
+            "🔴";
+
+          statusText.textContent =
+            "Microphone ON";
+
+        } else {
+
+          micButton.textContent =
+            "🎙️";
+
+          statusText.textContent =
+            "Microphone OFF";
+        }
       }
+
+    } catch (error) {
+
+      console.error(
+        "Microphone error:",
+        error
+      );
+
+      statusText.textContent =
+        "Microphone error: " +
+        error.message;
     }
-
-  } catch (error) {
-
-    console.error(error);
-
-    statusText.textContent =
-      "Microphone error: " + error.message;
   }
-
-});
+);
 
 
 // ==========================================
@@ -325,7 +416,10 @@ micButton.addEventListener("click", async () => {
 
 client.on(
   "user-published",
-  async (user, mediaType) => {
+  async (
+    user,
+    mediaType
+  ) => {
 
     try {
 
@@ -334,12 +428,16 @@ client.on(
         mediaType
       );
 
-      if (mediaType === "audio") {
+      if (
+        mediaType === "audio"
+      ) {
 
-        const remoteAudioTrack =
-          user.audioTrack;
+        if (
+          user.audioTrack
+        ) {
 
-        remoteAudioTrack.play();
+          user.audioTrack.play();
+        }
       }
 
     } catch (error) {
@@ -349,7 +447,6 @@ client.on(
         error
       );
     }
-
   }
 );
 
@@ -360,14 +457,16 @@ client.on(
 
 client.on(
   "user-unpublished",
-  (user, mediaType) => {
+  (
+    user,
+    mediaType
+  ) => {
 
     console.log(
       "User unpublished:",
       user.uid,
       mediaType
     );
-
   }
 );
 
@@ -385,6 +484,7 @@ leaveButton.addEventListener(
       if (localAudioTrack) {
 
         localAudioTrack.stop();
+
         localAudioTrack.close();
 
         localAudioTrack = null;
@@ -394,23 +494,31 @@ leaveButton.addEventListener(
 
       joined = false;
 
+      currentChannel = null;
+
+      currentUid = null;
+
       micButton.disabled = true;
-      micButton.textContent = "🎙️";
+
+      micButton.textContent =
+        "🎙️";
 
       leaveButton.style.display =
         "none";
 
-      joinButton.disabled = false;
+      joinButton.disabled =
+        false;
 
       statusText.textContent =
         "Disconnected";
 
     } catch (error) {
 
-      console.error(error);
-
+      console.error(
+        "Leave error:",
+        error
+      );
     }
-
   }
 );
 
