@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="kn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>SANTHURATHOD</title>
+
+  <script src="https://download.agora.io/sdk/release/AgoraRTC_N.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #050817;
+      color: white;
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 430px;
+      padding: 25px;
+      text-align: center;
+    }
+
+    h1 {
+      margin-bottom: 35px;
+      color: #ffffff;
+      font-size: 30px;
+    }
+
+    input {
+      width: 100%;
+      padding: 16px;
+      border-radius: 12px;
+      border: 2px solid #8e3cff;
+      background: #080c1d;
+      color: white;
+      font-size: 16px;
+      outline: none;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 18px;
+      padding: 16px;
+      border: 0;
+      border-radius: 12px;
+      background: #8e3cff;
+      color: white;
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+    }
+
+    .mic {
+      width: 110px;
+      height: 110px;
+      margin: 35px auto 20px;
+      border-radius: 50%;
+      border: 3px solid #8e3cff;
+      background: #080c1d;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 52px;
+    }
+
+    #status {
+      margin-top: 20px;
+      min-height: 25px;
+      color: #bca8ff;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="app">
+
+    <h1>SANTHURATHOD</h1>
+
+    <input
+      id="roomLink"
+      type="text"
+      placeholder="ShareChat chatroom link paste madi"
+    >
+
+    <button id="connectBtn">
+      CONNECT
+    </button>
+
+    <div class="mic" id="micButton">
+      🎙️
+    </div>
+
+    <div id="status">
+      Ready
+    </div>
+
+  </div>
+
+<script>
+
+  // ==============================
+  // AGORA SETTINGS
+  // ==============================
+
+  const APP_ID = "YOUR_AGORA_APP_ID";
+
+  let client = null;
+  let localAudioTrack = null;
+  let joined = false;
+  let microphoneOn = false;
+
+
+  // ==============================
+  // CREATE AGORA CLIENT
+  // ==============================
+
+  client = AgoraRTC.createClient({
+    mode: "rtc",
+    codec: "vp8"
+  });
+
+
+  // ==============================
+  // STATUS
+  // ==============================
+
+  function setStatus(message) {
+    document.getElementById("status").textContent = message;
+  }
+
+
+  // ==============================
+  // ROOM ID
+  // ==============================
+
+  function getRoomId(link) {
+
+    link = link.trim();
+
+    if (!link) {
+      return "";
+    }
+
+    try {
+
+      const url = new URL(link);
+
+      const parts = url.pathname
+        .split("/")
+        .filter(Boolean);
+
+      if (parts.length > 0) {
+        return parts[parts.length - 1];
+      }
+
+    } catch (error) {
+
+      // If user enters a simple room ID
+      return link.replace(/[^a-zA-Z0-9_-]/g, "");
+
+    }
+
+    return "";
+  }
+
+
+  // ==============================
+  // CONNECT
+  // ==============================
+
+  document.getElementById("connectBtn").addEventListener("click", async () => {
+
+    const link = document.getElementById("roomLink").value;
+
+    const roomId = getRoomId(link);
+
+    if (!roomId) {
+      setStatus("Chatroom link paste madi");
+      return;
+    }
+
+    if (APP_ID === "YOUR_AGORA_APP_ID") {
+      setStatus("Agora App ID code alli ಹಾಕಬೇಕು");
+      return;
+    }
+
+    try {
+
+      setStatus("Connecting...");
+
+      /*
+       * Token = null
+       *
+       * This works only when the Agora project
+       * is configured to allow testing without a token.
+       */
+
+      await client.join(
+        APP_ID,
+        roomId,
+        null,
+        null
+      );
+
+      joined = true;
+
+      setStatus("Connected: " + roomId);
+
+      document.getElementById("connectBtn").disabled = true;
+
+      await enableMicrophone();
+
+    } catch (error) {
+
+      console.error(error
