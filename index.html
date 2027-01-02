@@ -9,9 +9,7 @@
   <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.24.2.js"></script>
 
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -63,9 +61,7 @@
       font-weight: bold;
     }
 
-    button:disabled {
-      opacity: 0.5;
-    }
+    button:disabled { opacity: 0.5; }
 
     #micButton {
       width: 100px;
@@ -76,6 +72,10 @@
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+
+    #micButton.on {
+      box-shadow: 0 0 28px rgba(142, 60, 255, 0.85);
     }
 
     #leaveButton {
@@ -90,11 +90,39 @@
       color: #ddd;
     }
 
+    .controls {
+      margin-top: 5px;
+      padding: 16px;
+      border: 1px solid #3a2a59;
+      border-radius: 14px;
+      background: #080c1d;
+    }
+
+    .control {
+      margin: 12px 0;
+    }
+
+    .control label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      color: #ddd;
+      margin-bottom: 7px;
+    }
+
+    .control input[type="range"] {
+      width: 100%;
+      padding: 0;
+      border: 0;
+      accent-color: #8e3cff;
+    }
+
     .info {
       text-align: center;
       color: #aaa;
       font-size: 13px;
       margin-top: 20px;
+      line-height: 1.5;
     }
   </style>
 </head>
@@ -120,6 +148,37 @@
       🎙️
     </button>
 
+    <div class="controls">
+
+      <div class="control">
+        <label>
+          <span>VOICE POWER</span>
+          <span id="gainValue">180%</span>
+        </label>
+        <input id="gainControl" type="range"
+               min="1" max="1.8" step="0.01" value="1.8">
+      </div>
+
+      <div class="control">
+        <label>
+          <span>ECHO</span>
+          <span id="echoValue">65%</span>
+        </label>
+        <input id="echoControl" type="range"
+               min="0" max="0.8" step="0.01" value="0.65">
+      </div>
+
+      <div class="control">
+        <label>
+          <span>ECHO DELAY</span>
+          <span id="delayValue">260 ms</span>
+        </label>
+        <input id="delayControl" type="range"
+               min="0.08" max="0.7" step="0.01" value="0.26">
+      </div>
+
+    </div>
+
     <button id="leaveButton">
       LEAVE
     </button>
@@ -129,7 +188,7 @@
     </div>
 
     <div class="info">
-      Voice connection
+      Voice connection • High Power • Strong Echo
     </div>
 
   </div>
@@ -143,14 +202,11 @@
     const APP_ID =
       "257683b5f652430ab1d7e9f542f8de09";
 
-    // IMPORTANT:
-    // ಇಲ್ಲಿ Agora Consoleನಲ್ಲಿ ಹೊಸದಾಗಿ
-    // UID = 0 ಬಳಸಿ generate ಮಾಡಿದ token ಹಾಕಿ.
+    // ನಿಮ್ಮ Agora Consoleನಲ್ಲಿ ಹೊಸ token generate ಮಾಡಿ
+    // ಇಲ್ಲಿ ನಿಮ್ಮ token paste ಮಾಡಿ.
     const AGORA_TOKEN =
-      "007eJxTYDjBc9B4Jc/E/Zosrw3U06/WPFmrWiAaflqrRvuoYaZNUL8Cg5GpuZmFcZJpmpmpkYmxQWKSYYp5qmWaqYlRmkVKqoGl7RyL7IZARobbDyuZmRgYwRDE52FISc3N103OSMzLS81hYGCCy7AwGBoYGAIAp/kh/Q==";
+      "PASTE_NEW_AGORA_TOKEN_HERE";
 
-    // Agora Consoleನಲ್ಲಿ token generate ಮಾಡಿದ
-    // exact channel name.
     const CHANNEL_NAME =
       "demo-channel";
 
@@ -165,7 +221,18 @@
     });
 
     let localAudioTrack = null;
+    let processedAudioTrack = null;
     let joined = false;
+
+    // Web Audio
+    let audioContext = null;
+    let sourceNode = null;
+    let gainNode = null;
+    let compressorNode = null;
+    let delayNode = null;
+    let echoGainNode = null;
+    let feedbackNode = null;
+    let outputNode = null;
 
 
     // ==========================================
@@ -186,6 +253,182 @@
 
     const statusText =
       document.getElementById("status");
+
+    const gainControl =
+      document.getElementById("gainControl");
+
+    const echoControl =
+      document.getElementById("echoControl");
+
+    const delayControl =
+      document.getElementById("delayControl");
+
+    const gainValue =
+      document.getElementById("gainValue");
+
+    const echoValue =
+      document.getElementById("echoValue");
+
+    const delayValue =
+      document.getElementById("delayValue");
+
+
+    function updateControlLabels() {
+      gainValue.textContent =
+        Math.round(Number(gainControl.value) * 100) + "%";
+
+      echoValue.textContent =
+        Math.round(Number(echoControl.value) * 100) + "%";
+
+      delayValue.textContent =
+        Math.round(Number(delayControl.value) * 1000) + " ms";
+    }
+
+    updateControlLabels();
+
+
+    // ==========================================
+    // AUDIO CONTROLS
+    // ==========================================
+
+    gainControl.addEventListener("input", () => {
+      updateControlLabels();
+
+      if (gainNode && audioContext) {
+        gainNode.gain.setTargetAtTime(
+          Number(gainControl.value),
+          audioContext.currentTime,
+          0.01
+        );
+      }
+    });
+
+    echoControl.addEventListener("input", () => {
+      updateControlLabels();
+
+      if (echoGainNode && audioContext) {
+        echoGainNode.gain.setTargetAtTime(
+          Number(echoControl.value),
+          audioContext.currentTime,
+          0.01
+        );
+      }
+    });
+
+    delayControl.addEventListener("input", () => {
+      updateControlLabels();
+
+      if (delayNode && audioContext) {
+        delayNode.delayTime.setTargetAtTime(
+          Number(delayControl.value),
+          audioContext.currentTime,
+          0.01
+        );
+      }
+    });
+
+
+    // ==========================================
+    // CREATE HIGH-POWER + ECHO MICROPHONE
+    // ==========================================
+
+    async function createProcessedMicrophone() {
+
+      localAudioTrack =
+        await AgoraRTC.createMicrophoneAudioTrack({
+          AEC: true,
+          AGC: false,
+          ANS: true
+        });
+
+      const mediaTrack =
+        localAudioTrack.getMediaStreamTrack();
+
+      const stream =
+        new MediaStream([mediaTrack]);
+
+      audioContext =
+        new AudioContext();
+
+      await audioContext.resume();
+
+      sourceNode =
+        audioContext.createMediaStreamSource(stream);
+
+      gainNode =
+        audioContext.createGain();
+
+      compressorNode =
+        audioContext.createDynamicsCompressor();
+
+      delayNode =
+        audioContext.createDelay(1.0);
+
+      echoGainNode =
+        audioContext.createGain();
+
+      feedbackNode =
+        audioContext.createGain();
+
+      outputNode =
+        audioContext.createMediaStreamDestination();
+
+
+      // HIGH but controlled voice gain.
+      gainNode.gain.value =
+        Number(gainControl.value);
+
+
+      // Compressor keeps loud speech clearer
+      // instead of allowing extreme clipping.
+      compressorNode.threshold.value = -12;
+      compressorNode.knee.value = 18;
+      compressorNode.ratio.value = 4;
+      compressorNode.attack.value = 0.003;
+      compressorNode.release.value = 0.15;
+
+
+      // Strong echo
+      delayNode.delayTime.value =
+        Number(delayControl.value);
+
+      echoGainNode.gain.value =
+        Number(echoControl.value);
+
+      // Feedback creates repeated echo.
+      // Kept below runaway feedback level.
+      feedbackNode.gain.value = 0.38;
+
+
+      // Original voice
+      sourceNode.connect(gainNode);
+      gainNode.connect(compressorNode);
+      compressorNode.connect(outputNode);
+
+
+      // Echo path
+      compressorNode.connect(delayNode);
+      delayNode.connect(echoGainNode);
+      echoGainNode.connect(outputNode);
+
+      // Echo feedback
+      echoGainNode.connect(feedbackNode);
+      feedbackNode.connect(delayNode);
+
+
+      const processedMediaTrack =
+        outputNode.stream.getAudioTracks()[0];
+
+
+      processedAudioTrack =
+        AgoraRTC.createCustomAudioTrack({
+          mediaStreamTrack:
+            processedMediaTrack
+        });
+
+
+      return processedAudioTrack;
+    }
 
 
     // ==========================================
@@ -231,10 +474,6 @@
     );
 
 
-    // ==========================================
-    // REMOTE AUDIO STOPPED
-    // ==========================================
-
     client.on(
       "user-unpublished",
       (user, mediaType) => {
@@ -247,10 +486,6 @@
       }
     );
 
-
-    // ==========================================
-    // USER JOINED
-    // ==========================================
 
     client.on(
       "user-joined",
@@ -267,10 +502,6 @@
     );
 
 
-    // ==========================================
-    // USER LEFT
-    // ==========================================
-
     client.on(
       "user-left",
       (user) => {
@@ -285,10 +516,6 @@
       }
     );
 
-
-    // ==========================================
-    // CONNECTION STATE
-    // ==========================================
 
     client.on(
       "connection-state-change",
@@ -340,11 +567,11 @@
           if (
             !AGORA_TOKEN ||
             AGORA_TOKEN ===
-            "PASTE_NEW_UID_0_TOKEN_HERE"
+            "PASTE_NEW_AGORA_TOKEN_HERE"
           ) {
 
             statusText.textContent =
-              "Agora token ಹಾಕಿ.";
+              "ಹೊಸ Agora token ಹಾಕಿ.";
 
             return;
           }
@@ -354,9 +581,7 @@
 
           joinButton.disabled = true;
 
-          // UID = 0
-          // Agora automatically generates
-          // a unique UID for this device.
+
           const assignedUid =
             await client.join(
               APP_ID,
@@ -411,48 +636,62 @@
             return;
           }
 
-          // First time: create + publish mic
-          if (!localAudioTrack) {
+
+          // First time:
+          // create processed microphone + publish
+          if (!processedAudioTrack) {
 
             statusText.textContent =
               "Microphone permission ಕೇಳುತ್ತಿದೆ...";
 
-            localAudioTrack =
-              await AgoraRTC.createMicrophoneAudioTrack();
+
+            processedAudioTrack =
+              await createProcessedMicrophone();
+
 
             await client.publish(
-              localAudioTrack
+              processedAudioTrack
             );
+
 
             micButton.textContent =
               "🔴";
 
+            micButton.classList.add("on");
+
+
             statusText.textContent =
-              "Microphone ON";
+              "MIC ON • HIGH POWER • STRONG ECHO";
 
             return;
           }
 
-          // Toggle existing microphone
-          const enabled =
-            localAudioTrack.enabled;
 
-          await localAudioTrack.setEnabled(
+          // Toggle processed microphone
+          const enabled =
+            processedAudioTrack.enabled;
+
+          await processedAudioTrack.setEnabled(
             !enabled
           );
+
 
           if (!enabled) {
 
             micButton.textContent =
               "🔴";
 
+            micButton.classList.add("on");
+
             statusText.textContent =
-              "Microphone ON";
+              "MIC ON • HIGH POWER • STRONG ECHO";
 
           } else {
 
             micButton.textContent =
               "🎙️";
+
+            micButton.classList.remove("on");
 
             statusText.textContent =
               "Microphone OFF";
@@ -483,13 +722,43 @@
 
         try {
 
+          if (processedAudioTrack) {
+
+            try {
+              processedAudioTrack.stop();
+            } catch (e) {}
+
+            try {
+              processedAudioTrack.close();
+            } catch (e) {}
+
+            processedAudioTrack = null;
+          }
+
+
           if (localAudioTrack) {
 
-            localAudioTrack.stop();
-            localAudioTrack.close();
+            try {
+              localAudioTrack.stop();
+            } catch (e) {}
+
+            try {
+              localAudioTrack.close();
+            } catch (e) {}
 
             localAudioTrack = null;
           }
+
+
+          if (audioContext) {
+
+            try {
+              await audioContext.close();
+            } catch (e) {}
+
+            audioContext = null;
+          }
+
 
           await client.leave();
 
@@ -499,6 +768,8 @@
 
           micButton.textContent =
             "🎙️";
+
+          micButton.classList.remove("on");
 
           leaveButton.style.display =
             "none";
