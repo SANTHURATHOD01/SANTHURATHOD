@@ -143,6 +143,16 @@ button:disabled {
 
 const APP_ID = "257683b5f652430ab1d7e9f542f8de09";
 
+// ಇಲ್ಲಿ ನಿಮ್ಮ Agora Temp Token paste ಮಾಡಬೇಕು.
+// Token ಅನ್ನು chatಗೆ ಕಳುಹಿಸಬೇಡಿ.
+const AGORA_TOKEN = "PASTE_YOUR_TEMP_TOKEN_HERE";
+
+// Agora Consoleನಲ್ಲಿ token generate ಮಾಡಿದ channel
+const CHANNEL_NAME = "demo-channel";
+
+// Agora Consoleನಲ್ಲಿ token generate ಮಾಡಿದ UID
+const UID = 1001;
+
 
 // ==========================================
 // AGORA CLIENT
@@ -155,8 +165,6 @@ const client = AgoraRTC.createClient({
 
 let localAudioTrack = null;
 let joined = false;
-let currentChannel = null;
-let currentUid = null;
 
 
 // ==========================================
@@ -171,243 +179,117 @@ const statusText = document.getElementById("status");
 
 
 // ==========================================
-// CREATE CHANNEL NAME
-// ==========================================
-
-function getChannelName(link) {
-
-  link = link.trim();
-
-  if (!link) {
-    return null;
-  }
-
-  let encoded = btoa(link)
-    .replace(/\+/g, "")
-    .replace(/\//g, "")
-    .replace(/=/g, "");
-
-  return "dd1_" + encoded.substring(0, 30);
-}
-
-
-// ==========================================
-// CREATE UNIQUE UID
-// ==========================================
-
-function createUid() {
-
-  if (
-    window.crypto &&
-    window.crypto.getRandomValues
-  ) {
-
-    const array = new Uint32Array(1);
-
-    window.crypto.getRandomValues(array);
-
-    return (
-      (array[0] % 900000000) + 100000000
-    );
-  }
-
-  return (
-    Math.floor(
-      Math.random() * 900000000
-    ) + 100000000
-  );
-}
-
-
-// ==========================================
-// GET TOKEN FROM SERVER
-// ==========================================
-
-async function getAgoraToken(
-  channelName,
-  uid
-) {
-
-  const response = await fetch(
-    "/api/agora-token",
-    {
-      method: "POST",
-
-      headers: {
-        "Content-Type":
-          "application/json"
-      },
-
-      body: JSON.stringify({
-        channelName: channelName,
-        uid: uid
-      })
-    }
-  );
-
-  const data =
-    await response.json();
-
-  if (!response.ok) {
-
-    throw new Error(
-      data.error ||
-      "Token generation failed"
-    );
-  }
-
-  return data.token;
-}
-
-
-// ==========================================
 // JOIN / CONNECT
 // ==========================================
 
-joinButton.addEventListener(
-  "click",
-  async () => {
+joinButton.addEventListener("click", async () => {
 
-    try {
+  try {
 
-      const link =
-        roomLink.value.trim();
-
-      if (!link) {
-
-        statusText.textContent =
-          "ShareChat chatroom link paste ಮಾಡಿ.";
-
-        return;
-      }
-
-      currentChannel =
-        getChannelName(link);
-
-      currentUid =
-        createUid();
+    if (
+      !AGORA_TOKEN ||
+      AGORA_TOKEN === "PASTE_YOUR_TEMP_TOKEN_HERE"
+    ) {
 
       statusText.textContent =
-        "Token ಪಡೆಯುತ್ತಿದೆ...";
+        "Agora Temp Token codeನಲ್ಲಿ ಹಾಕಬೇಕು.";
 
-      joinButton.disabled = true;
-
-      const token =
-        await getAgoraToken(
-          currentChannel,
-          currentUid
-        );
-
-      statusText.textContent =
-        "Connecting...";
-
-      await client.join(
-        APP_ID,
-        currentChannel,
-        token,
-        currentUid
-      );
-
-      joined = true;
-
-      statusText.textContent =
-        "Room connected. Mic ON ಮಾಡಿ.";
-
-      micButton.disabled = false;
-
-      leaveButton.style.display =
-        "block";
-
-    } catch (error) {
-
-      console.error(
-        "Join error:",
-        error
-      );
-
-      statusText.textContent =
-        "Connection failed: " +
-        error.message;
-
-      joinButton.disabled =
-        false;
+      return;
     }
+
+    statusText.textContent =
+      "Agora connecting...";
+
+    joinButton.disabled = true;
+
+    await client.join(
+      APP_ID,
+      CHANNEL_NAME,
+      AGORA_TOKEN,
+      UID
+    );
+
+    joined = true;
+
+    statusText.textContent =
+      "Agora room connected. Mic ON ಮಾಡಿ.";
+
+    micButton.disabled = false;
+
+    leaveButton.style.display = "block";
+
+  } catch (error) {
+
+    console.error("Join error:", error);
+
+    statusText.textContent =
+      "Connection failed: " + error.message;
+
+    joinButton.disabled = false;
   }
-);
+});
 
 
 // ==========================================
 // MICROPHONE
 // ==========================================
 
-micButton.addEventListener(
-  "click",
-  async () => {
+micButton.addEventListener("click", async () => {
 
-    try {
+  try {
 
-      if (!joined) {
-        return;
-      }
+    if (!joined) {
+      return;
+    }
 
-      if (!localAudioTrack) {
+    if (!localAudioTrack) {
 
-        statusText.textContent =
-          "Microphone permission ಕೇಳುತ್ತಿದೆ...";
+      statusText.textContent =
+        "Microphone permission ಕೇಳುತ್ತಿದೆ...";
 
-        localAudioTrack =
-          await AgoraRTC
-            .createMicrophoneAudioTrack();
+      localAudioTrack =
+        await AgoraRTC.createMicrophoneAudioTrack();
 
-        await client.publish([
-          localAudioTrack
-        ]);
+      await client.publish([
+        localAudioTrack
+      ]);
 
-        micButton.textContent =
-          "🔴";
+      micButton.textContent = "🔴";
+
+      statusText.textContent =
+        "Microphone ON";
+
+    } else {
+
+      const enabled =
+        localAudioTrack.enabled;
+
+      await localAudioTrack.setEnabled(!enabled);
+
+      if (!enabled) {
+
+        micButton.textContent = "🔴";
 
         statusText.textContent =
           "Microphone ON";
 
       } else {
 
-        const enabled =
-          localAudioTrack.enabled;
+        micButton.textContent = "🎙️";
 
-        localAudioTrack
-          .setEnabled(!enabled);
-
-        if (!enabled) {
-
-          micButton.textContent =
-            "🔴";
-
-          statusText.textContent =
-            "Microphone ON";
-
-        } else {
-
-          micButton.textContent =
-            "🎙️";
-
-          statusText.textContent =
-            "Microphone OFF";
-        }
+        statusText.textContent =
+          "Microphone OFF";
       }
-
-    } catch (error) {
-
-      console.error(
-        "Microphone error:",
-        error
-      );
-
-      statusText.textContent =
-        "Microphone error: " +
-        error.message;
     }
+
+  } catch (error) {
+
+    console.error("Microphone error:", error);
+
+    statusText.textContent =
+      "Microphone error: " + error.message;
   }
-);
+});
 
 
 // ==========================================
@@ -416,10 +298,7 @@ micButton.addEventListener(
 
 client.on(
   "user-published",
-  async (
-    user,
-    mediaType
-  ) => {
+  async (user, mediaType) => {
 
     try {
 
@@ -428,14 +307,9 @@ client.on(
         mediaType
       );
 
-      if (
-        mediaType === "audio"
-      ) {
+      if (mediaType === "audio") {
 
-        if (
-          user.audioTrack
-        ) {
-
+        if (user.audioTrack) {
           user.audioTrack.play();
         }
       }
@@ -457,10 +331,7 @@ client.on(
 
 client.on(
   "user-unpublished",
-  (
-    user,
-    mediaType
-  ) => {
+  (user, mediaType) => {
 
     console.log(
       "User unpublished:",
@@ -494,20 +365,13 @@ leaveButton.addEventListener(
 
       joined = false;
 
-      currentChannel = null;
-
-      currentUid = null;
-
       micButton.disabled = true;
 
-      micButton.textContent =
-        "🎙️";
+      micButton.textContent = "🎙️";
 
-      leaveButton.style.display =
-        "none";
+      leaveButton.style.display = "none";
 
-      joinButton.disabled =
-        false;
+      joinButton.disabled = false;
 
       statusText.textContent =
         "Disconnected";
