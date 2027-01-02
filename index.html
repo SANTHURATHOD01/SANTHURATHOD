@@ -143,16 +143,16 @@
     const APP_ID =
       "257683b5f652430ab1d7e9f542f8de09";
 
-    // ಈ token ಅನ್ನು Agora Consoleನಲ್ಲಿ
-    // generate ಮಾಡಿದ token ಆಗಿ ಬಳಸಲಾಗಿದೆ.
+    // IMPORTANT:
+    // ಇಲ್ಲಿ Agora Consoleನಲ್ಲಿ ಹೊಸದಾಗಿ
+    // UID = 0 ಬಳಸಿ generate ಮಾಡಿದ token ಹಾಕಿ.
     const AGORA_TOKEN =
-      "007eJxTYLjYf0iRuSj7y07z85V7bwTvCT4zK9/1tULtxrdL2v7Pd5+mwGBkam5mYZxkmmZmamRibJCYZJhinmqZZmpilGaRkmpguXuyRXZDICNDh+UHZiYGRjAE8XkYUlJz83WTMxLz8lJzGBiY4DIsDIYGBoYAf18mew==";
+      "PASTE_NEW_UID_0_TOKEN_HERE";
 
-    // Token generate ಮಾಡಿದಾಗ ಬಳಸಿದ
-    // exact channel name ಇಲ್ಲಿ ಇರಬೇಕು.
-    const CHANNEL_NAME = "demo-channel";
-
-    const UID = 1001;
+    // Agora Consoleನಲ್ಲಿ token generate ಮಾಡಿದ
+    // exact channel name.
+    const CHANNEL_NAME =
+      "demo-channel";
 
 
     // ==========================================
@@ -189,6 +189,134 @@
 
 
     // ==========================================
+    // REMOTE AUDIO
+    // ==========================================
+
+    client.on(
+      "user-published",
+      async (user, mediaType) => {
+
+        try {
+
+          statusText.textContent =
+            "Remote user found...";
+
+          await client.subscribe(
+            user,
+            mediaType
+          );
+
+          if (mediaType === "audio") {
+
+            if (user.audioTrack) {
+
+              user.audioTrack.play();
+
+              statusText.textContent =
+                "Voice connected";
+            }
+          }
+
+        } catch (error) {
+
+          console.error(
+            "Remote audio error:",
+            error
+          );
+
+          statusText.textContent =
+            "Remote audio error";
+        }
+      }
+    );
+
+
+    // ==========================================
+    // REMOTE AUDIO STOPPED
+    // ==========================================
+
+    client.on(
+      "user-unpublished",
+      (user, mediaType) => {
+
+        if (mediaType === "audio") {
+
+          statusText.textContent =
+            "Remote microphone OFF";
+        }
+      }
+    );
+
+
+    // ==========================================
+    // USER JOINED
+    // ==========================================
+
+    client.on(
+      "user-joined",
+      (user) => {
+
+        console.log(
+          "Remote user joined:",
+          user.uid
+        );
+
+        statusText.textContent =
+          "Remote user joined";
+      }
+    );
+
+
+    // ==========================================
+    // USER LEFT
+    // ==========================================
+
+    client.on(
+      "user-left",
+      (user) => {
+
+        console.log(
+          "Remote user left:",
+          user.uid
+        );
+
+        statusText.textContent =
+          "Remote user left";
+      }
+    );
+
+
+    // ==========================================
+    // CONNECTION STATE
+    // ==========================================
+
+    client.on(
+      "connection-state-change",
+      (curState, prevState) => {
+
+        console.log(
+          "Agora connection:",
+          prevState,
+          "→",
+          curState
+        );
+
+        if (curState === "CONNECTED") {
+
+          statusText.textContent =
+            "Agora connected";
+        }
+
+        if (curState === "DISCONNECTED") {
+
+          statusText.textContent =
+            "Agora disconnected";
+        }
+      }
+    );
+
+
+    // ==========================================
     // JOIN
     // ==========================================
 
@@ -209,10 +337,14 @@
             return;
           }
 
-          if (!AGORA_TOKEN) {
+          if (
+            !AGORA_TOKEN ||
+            AGORA_TOKEN ===
+            "PASTE_NEW_UID_0_TOKEN_HERE"
+          ) {
 
             statusText.textContent =
-              "Agora token ಇಲ್ಲ.";
+              "Agora token ಹಾಕಿ.";
 
             return;
           }
@@ -222,17 +354,26 @@
 
           joinButton.disabled = true;
 
-          await client.join(
-            APP_ID,
-            CHANNEL_NAME,
-            AGORA_TOKEN,
-            UID
-          );
+          // UID = 0
+          // Agora automatically generates
+          // a unique UID for this device.
+          const assignedUid =
+            await client.join(
+              APP_ID,
+              CHANNEL_NAME,
+              AGORA_TOKEN,
+              0
+            );
 
           joined = true;
 
+          console.log(
+            "Joined Agora with UID:",
+            assignedUid
+          );
+
           statusText.textContent =
-            "Agora room connected. Mic ON ಮಾಡಿ.";
+            "Agora connected. Mic ON ಮಾಡಿ.";
 
           micButton.disabled = false;
 
@@ -270,6 +411,7 @@
             return;
           }
 
+          // First time: create + publish mic
           if (!localAudioTrack) {
 
             statusText.textContent =
@@ -278,9 +420,28 @@
             localAudioTrack =
               await AgoraRTC.createMicrophoneAudioTrack();
 
-            await client.publish([
+            await client.publish(
               localAudioTrack
-            ]);
+            );
+
+            micButton.textContent =
+              "🔴";
+
+            statusText.textContent =
+              "Microphone ON";
+
+            return;
+          }
+
+          // Toggle existing microphone
+          const enabled =
+            localAudioTrack.enabled;
+
+          await localAudioTrack.setEnabled(
+            !enabled
+          );
+
+          if (!enabled) {
 
             micButton.textContent =
               "🔴";
@@ -290,29 +451,11 @@
 
           } else {
 
-            const enabled =
-              localAudioTrack.enabled;
+            micButton.textContent =
+              "🎙️";
 
-            await localAudioTrack.setEnabled(
-              !enabled
-            );
-
-            if (!enabled) {
-
-              micButton.textContent =
-                "🔴";
-
-              statusText.textContent =
-                "Microphone ON";
-
-            } else {
-
-              micButton.textContent =
-                "🎙️";
-
-              statusText.textContent =
-                "Microphone OFF";
-            }
+            statusText.textContent =
+              "Microphone OFF";
           }
 
         } catch (error) {
@@ -325,39 +468,6 @@
           statusText.textContent =
             "Microphone error: " +
             error.message;
-        }
-      }
-    );
-
-
-    // ==========================================
-    // REMOTE AUDIO
-    // ==========================================
-
-    client.on(
-      "user-published",
-      async (user, mediaType) => {
-
-        try {
-
-          await client.subscribe(
-            user,
-            mediaType
-          );
-
-          if (mediaType === "audio") {
-
-            if (user.audioTrack) {
-              user.audioTrack.play();
-            }
-          }
-
-        } catch (error) {
-
-          console.error(
-            "Remote audio error:",
-            error
-          );
         }
       }
     );
