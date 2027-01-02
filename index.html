@@ -1,392 +1,415 @@
 <!DOCTYPE html>
 <html lang="kn">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>SANTHURATHOD</title>
+  <title>SANTHURATHOD</title>
 
-<script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.24.2.js"></script>
+  <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.24.2.js"></script>
 
-<style>
-* {
-  box-sizing: border-box;
-}
+  <style>
+    * {
+      box-sizing: border-box;
+    }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: #050817;
-  color: white;
-  font-family: Arial, sans-serif;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #050817;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
 
-.app {
-  width: 100%;
-  max-width: 430px;
-  min-height: 100vh;
-  padding: 25px 18px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
+    .app {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      padding: 25px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
 
-h1 {
-  text-align: center;
-  margin-bottom: 30px;
-  font-size: 28px;
-}
+    h1 {
+      text-align: center;
+      font-size: 28px;
+      margin: 0 0 30px;
+    }
 
-input {
-  width: 100%;
-  padding: 17px;
-  border-radius: 12px;
-  border: 1px solid #8e3cff;
-  background: #080c1d;
-  color: white;
-  font-size: 16px;
-  outline: none;
-}
+    input {
+      width: 100%;
+      padding: 17px;
+      border-radius: 12px;
+      border: 1px solid #8e3cff;
+      background: #080c1d;
+      color: #fff;
+      font-size: 16px;
+      outline: none;
+    }
 
-button {
-  width: 100%;
-  margin-top: 15px;
-  padding: 17px;
-  border: 0;
-  border-radius: 12px;
-  background: #8e3cff;
-  color: white;
-  font-size: 18px;
-  font-weight: bold;
-}
+    button {
+      width: 100%;
+      margin-top: 15px;
+      padding: 17px;
+      border: 0;
+      border-radius: 12px;
+      background: #8e3cff;
+      color: #fff;
+      font-size: 18px;
+      font-weight: bold;
+    }
 
-button:disabled {
-  opacity: 0.5;
-}
+    button:disabled {
+      opacity: 0.5;
+    }
 
-#micButton {
-  width: 100px;
-  height: 100px;
-  border-radius: 50%;
-  margin: 25px auto;
-  font-size: 45px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #8e3cff;
-}
+    #micButton {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      margin: 25px auto;
+      font-size: 45px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
 
-#status {
-  text-align: center;
-  margin-top: 15px;
-  min-height: 25px;
-  color: #ddd;
-}
+    #leaveButton {
+      background: #33384f;
+      display: none;
+    }
 
-#leaveButton {
-  background: #33384f;
-  display: none;
-}
+    #status {
+      text-align: center;
+      margin-top: 15px;
+      min-height: 25px;
+      color: #ddd;
+    }
 
-.info {
-  text-align: center;
-  color: #aaa;
-  font-size: 13px;
-  margin-top: 20px;
-}
-</style>
+    .info {
+      text-align: center;
+      color: #aaa;
+      font-size: 13px;
+      margin-top: 20px;
+    }
+  </style>
 </head>
 
 <body>
 
-<div class="app">
+  <div class="app">
 
-  <h1>SANTHURATHOD</h1>
+    <h1>SANTHURATHOD</h1>
 
-  <input
-    id="roomLink"
-    type="text"
-    placeholder="ShareChat chatroom link paste ಮಾಡಿ"
-    autocomplete="off"
-  >
+    <input
+      id="roomLink"
+      type="text"
+      placeholder="ShareChat chatroom link paste ಮಾಡಿ"
+      autocomplete="off"
+    >
 
-  <button id="joinButton">
-    JOIN / CONNECT
-  </button>
+    <button id="joinButton">
+      JOIN / CONNECT
+    </button>
 
-  <button id="micButton" disabled>
-    🎙️
-  </button>
+    <button id="micButton" disabled>
+      🎙️
+    </button>
 
-  <button id="leaveButton">
-    LEAVE
-  </button>
+    <button id="leaveButton">
+      LEAVE
+    </button>
 
-  <div id="status">
-    Chatroom link paste ಮಾಡಿ
+    <div id="status">
+      Chatroom link paste ಮಾಡಿ
+    </div>
+
+    <div class="info">
+      Voice connection
+    </div>
+
   </div>
 
-  <div class="info">
-    Voice connection
-  </div>
+  <script>
 
-</div>
+    // ==========================================
+    // AGORA SETTINGS
+    // ==========================================
 
-<script>
+    const APP_ID =
+      "257683b5f652430ab1d7e9f542f8de09";
 
-// ==========================================
-// AGORA SETTINGS
-// ==========================================
+    // ಈ token ಅನ್ನು Agora Consoleನಲ್ಲಿ
+    // generate ಮಾಡಿದ token ಆಗಿ ಬಳಸಲಾಗಿದೆ.
+    const AGORA_TOKEN =
+      "007eJxTYLjYf0iRuSj7y07z85V7bwTvCT4zK9/1tULtxrdL2v7Pd5+mwGBkam5mYZxkmmZmamRibJCYZJhinmqZZmpilGaRkmpguXuyRXZDICNDh+UHZiYGRjAE8XkYUlJz83WTMxLz8lJzGBiY4DIsDIYGBoYAf18mew==";
 
-const APP_ID = "257683b5f652430ab1d7e9f542f8de09";
+    // Token generate ಮಾಡಿದಾಗ ಬಳಸಿದ
+    // exact channel name ಇಲ್ಲಿ ಇರಬೇಕು.
+    const CHANNEL_NAME = "demo-channel";
 
-// ಇಲ್ಲಿ ನಿಮ್ಮ Agora Temp Token paste ಮಾಡಬೇಕು.
-// Token ಅನ್ನು chatಗೆ ಕಳುಹಿಸಬೇಡಿ.
-const AGORA_TOKEN = "007eJxTYLjYf0iRuSj7y07z85V7bwTvCT4zK9/1tULtxrdL2v7Pd5+mwGBkam5mYZxkmmZmamRibJCYZJhinmqZZmpilGaRkmpguXuyRXZDICNDh+UHZiYGRjAE8XkYUlJz83WTMxLz8lJzGBiY4DIsDIYGBoYAf18mew==";
-
-// Agora Consoleನಲ್ಲಿ token generate ಮಾಡಿದ channel
-const CHANNEL_NAME = "demo-channel";
-
-// Agora Consoleನಲ್ಲಿ token generate ಮಾಡಿದ UID
-const UID = 1001;
+    const UID = 1001;
 
 
-// ==========================================
-// AGORA CLIENT
-// ==========================================
+    // ==========================================
+    // AGORA CLIENT
+    // ==========================================
 
-const client = AgoraRTC.createClient({
-  mode: "rtc",
-  codec: "vp8"
-});
+    const client = AgoraRTC.createClient({
+      mode: "rtc",
+      codec: "vp8"
+    });
 
-let localAudioTrack = null;
-let joined = false;
-
-
-// ==========================================
-// ELEMENTS
-// ==========================================
-
-const roomLink = document.getElementById("roomLink");
-const joinButton = document.getElementById("joinButton");
-const micButton = document.getElementById("micButton");
-const leaveButton = document.getElementById("leaveButton");
-const statusText = document.getElementById("status");
+    let localAudioTrack = null;
+    let joined = false;
 
 
-// ==========================================
-// JOIN / CONNECT
-// ==========================================
+    // ==========================================
+    // ELEMENTS
+    // ==========================================
 
-joinButton.addEventListener("click", async () => {
+    const roomLink =
+      document.getElementById("roomLink");
 
-  try {
+    const joinButton =
+      document.getElementById("joinButton");
 
-    if (
-      !AGORA_TOKEN ||
-      AGORA_TOKEN === "PASTE_YOUR_TEMP_TOKEN_HERE"
-    ) {
+    const micButton =
+      document.getElementById("micButton");
 
-      statusText.textContent =
-        "Agora Temp Token codeನಲ್ಲಿ ಹಾಕಬೇಕು.";
+    const leaveButton =
+      document.getElementById("leaveButton");
 
-      return;
-    }
-
-    statusText.textContent =
-      "Agora connecting...";
-
-    joinButton.disabled = true;
-
-    await client.join(
-      APP_ID,
-      CHANNEL_NAME,
-      AGORA_TOKEN,
-      UID
-    );
-
-    joined = true;
-
-    statusText.textContent =
-      "Agora room connected. Mic ON ಮಾಡಿ.";
-
-    micButton.disabled = false;
-
-    leaveButton.style.display = "block";
-
-  } catch (error) {
-
-    console.error("Join error:", error);
-
-    statusText.textContent =
-      "Connection failed: " + error.message;
-
-    joinButton.disabled = false;
-  }
-});
+    const statusText =
+      document.getElementById("status");
 
 
-// ==========================================
-// MICROPHONE
-// ==========================================
+    // ==========================================
+    // JOIN
+    // ==========================================
 
-micButton.addEventListener("click", async () => {
+    joinButton.addEventListener(
+      "click",
+      async () => {
 
-  try {
+        try {
 
-    if (!joined) {
-      return;
-    }
+          const link =
+            roomLink.value.trim();
 
-    if (!localAudioTrack) {
+          if (!link) {
 
-      statusText.textContent =
-        "Microphone permission ಕೇಳುತ್ತಿದೆ...";
+            statusText.textContent =
+              "ಮೊದಲು ShareChat link paste ಮಾಡಿ.";
 
-      localAudioTrack =
-        await AgoraRTC.createMicrophoneAudioTrack();
+            return;
+          }
 
-      await client.publish([
-        localAudioTrack
-      ]);
+          if (!AGORA_TOKEN) {
 
-      micButton.textContent = "🔴";
+            statusText.textContent =
+              "Agora token ಇಲ್ಲ.";
 
-      statusText.textContent =
-        "Microphone ON";
+            return;
+          }
 
-    } else {
+          statusText.textContent =
+            "Agora connecting...";
 
-      const enabled =
-        localAudioTrack.enabled;
+          joinButton.disabled = true;
 
-      await localAudioTrack.setEnabled(!enabled);
+          await client.join(
+            APP_ID,
+            CHANNEL_NAME,
+            AGORA_TOKEN,
+            UID
+          );
 
-      if (!enabled) {
+          joined = true;
 
-        micButton.textContent = "🔴";
+          statusText.textContent =
+            "Agora room connected. Mic ON ಮಾಡಿ.";
 
-        statusText.textContent =
-          "Microphone ON";
+          micButton.disabled = false;
 
-      } else {
+          leaveButton.style.display =
+            "block";
 
-        micButton.textContent = "🎙️";
+        } catch (error) {
 
-        statusText.textContent =
-          "Microphone OFF";
-      }
-    }
+          console.error(
+            "Join error:",
+            error
+          );
 
-  } catch (error) {
+          statusText.textContent =
+            "Connection failed: " +
+            error.message;
 
-    console.error("Microphone error:", error);
-
-    statusText.textContent =
-      "Microphone error: " + error.message;
-  }
-});
-
-
-// ==========================================
-// REMOTE AUDIO
-// ==========================================
-
-client.on(
-  "user-published",
-  async (user, mediaType) => {
-
-    try {
-
-      await client.subscribe(
-        user,
-        mediaType
-      );
-
-      if (mediaType === "audio") {
-
-        if (user.audioTrack) {
-          user.audioTrack.play();
+          joinButton.disabled = false;
         }
       }
-
-    } catch (error) {
-
-      console.error(
-        "Remote audio error:",
-        error
-      );
-    }
-  }
-);
-
-
-// ==========================================
-// USER UNPUBLISHED
-// ==========================================
-
-client.on(
-  "user-unpublished",
-  (user, mediaType) => {
-
-    console.log(
-      "User unpublished:",
-      user.uid,
-      mediaType
     );
-  }
-);
 
 
-// ==========================================
-// LEAVE
-// ==========================================
+    // ==========================================
+    // MICROPHONE
+    // ==========================================
 
-leaveButton.addEventListener(
-  "click",
-  async () => {
+    micButton.addEventListener(
+      "click",
+      async () => {
 
-    try {
+        try {
 
-      if (localAudioTrack) {
+          if (!joined) {
+            return;
+          }
 
-        localAudioTrack.stop();
+          if (!localAudioTrack) {
 
-        localAudioTrack.close();
+            statusText.textContent =
+              "Microphone permission ಕೇಳುತ್ತಿದೆ...";
 
-        localAudioTrack = null;
+            localAudioTrack =
+              await AgoraRTC.createMicrophoneAudioTrack();
+
+            await client.publish([
+              localAudioTrack
+            ]);
+
+            micButton.textContent =
+              "🔴";
+
+            statusText.textContent =
+              "Microphone ON";
+
+          } else {
+
+            const enabled =
+              localAudioTrack.enabled;
+
+            await localAudioTrack.setEnabled(
+              !enabled
+            );
+
+            if (!enabled) {
+
+              micButton.textContent =
+                "🔴";
+
+              statusText.textContent =
+                "Microphone ON";
+
+            } else {
+
+              micButton.textContent =
+                "🎙️";
+
+              statusText.textContent =
+                "Microphone OFF";
+            }
+          }
+
+        } catch (error) {
+
+          console.error(
+            "Microphone error:",
+            error
+          );
+
+          statusText.textContent =
+            "Microphone error: " +
+            error.message;
+        }
       }
+    );
 
-      await client.leave();
 
-      joined = false;
+    // ==========================================
+    // REMOTE AUDIO
+    // ==========================================
 
-      micButton.disabled = true;
+    client.on(
+      "user-published",
+      async (user, mediaType) => {
 
-      micButton.textContent = "🎙️";
+        try {
 
-      leaveButton.style.display = "none";
+          await client.subscribe(
+            user,
+            mediaType
+          );
 
-      joinButton.disabled = false;
+          if (mediaType === "audio") {
 
-      statusText.textContent =
-        "Disconnected";
+            if (user.audioTrack) {
+              user.audioTrack.play();
+            }
+          }
 
-    } catch (error) {
+        } catch (error) {
 
-      console.error(
-        "Leave error:",
-        error
-      );
-    }
-  }
-);
+          console.error(
+            "Remote audio error:",
+            error
+          );
+        }
+      }
+    );
 
-</script>
+
+    // ==========================================
+    // LEAVE
+    // ==========================================
+
+    leaveButton.addEventListener(
+      "click",
+      async () => {
+
+        try {
+
+          if (localAudioTrack) {
+
+            localAudioTrack.stop();
+            localAudioTrack.close();
+
+            localAudioTrack = null;
+          }
+
+          await client.leave();
+
+          joined = false;
+
+          micButton.disabled = true;
+
+          micButton.textContent =
+            "🎙️";
+
+          leaveButton.style.display =
+            "none";
+
+          joinButton.disabled =
+            false;
+
+          statusText.textContent =
+            "Disconnected";
+
+        } catch (error) {
+
+          console.error(
+            "Leave error:",
+            error
+          );
+        }
+      }
+    );
+
+  </script>
 
 </body>
 </html>
